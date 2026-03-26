@@ -136,7 +136,7 @@ export default function DisplayPage() {
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
 
-  // Fetch messages from Supabase
+  // Fetch messages from Supabase + poll every 30s for changes
   useEffect(() => {
     async function load() {
       const { data } = await supabase
@@ -147,6 +147,8 @@ export default function DisplayPage() {
       if (data && data.length > 0) setMessages(data);
     }
     load();
+    const poll = setInterval(load, 30000);
+    return () => clearInterval(poll);
   }, []);
 
   // Init audio on first click
