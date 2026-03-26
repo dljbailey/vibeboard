@@ -1,65 +1,305 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { supabase, type Message } from '@/lib/supabase';
+import {
+  GRID_COLS,
+  GRID_ROWS,
+  STAGGER_DELAY,
+  TOTAL_TRANSITION,
+  MESSAGE_INTERVAL,
+  CHARSET,
+  SCRAMBLE_COLORS,
+  ACCENT_COLORS,
+  FLIP_DURATION,
+} from '@/lib/constants';
+import { FLAP_AUDIO_BASE64 } from '@/lib/flapAudio';
+
+// ─── Tile Component ───
+function Tile({
+  targetChar,
+  delay,
+  trigger,
+}: {
+  targetChar: string;
+  delay: number;
+  trigger: number;
+}) {
+  const frontRef = useRef<HTMLSpanElement>(null);
+  const frontElRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const tileRef = useRef<HTMLDivElement>(null);
+  const currentCharRef = useRef(' ');
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (trigger === 0) return;
+    if (targetChar === currentCharRef.current) return;
+
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    const timeout = setTimeout(() => {
+      tileRef.current?.classList.add('scrambling');
+      let count = 0;
+      const max = 10 + Math.floor(Math.random() * 4);
+
+      timerRef.current = setInterval(() => {
+        const randChar = CHARSET[Math.floor(Math.random() * CHARSET.length)];
+        if (frontRef.current) {
+          frontRef.current.textContent = randChar === ' ' ? '' : randChar;
+        }
+
+        const color = SCRAMBLE_COLORS[count % SCRAMBLE_COLORS.length];
+        if (frontElRef.current) {
+          frontElRef.current.style.backgroundColor = color;
+        }
+        if (frontRef.current) {
+          frontRef.current.style.color =
+            color === '#FFFFFF' || color === '#FFCC00' ? '#111' : '';
+        }
+
+        count++;
+
+        if (count >= max) {
+          clearInterval(timerRef.current!);
+          timerRef.current = null;
+
+          if (frontElRef.current) frontElRef.current.style.backgroundColor = '';
+          if (frontRef.current) {
+            frontRef.current.style.color = '';
+            frontRef.current.textContent =
+              targetChar === ' ' ? '' : targetChar;
+          }
+
+          if (innerRef.current) {
+            innerRef.current.style.transition = `transform ${FLIP_DURATION}ms ease-in-out`;
+            innerRef.current.style.transform =
+              'perspective(400px) rotateX(-8deg)';
+          }
+
+          setTimeout(() => {
+            if (innerRef.current) innerRef.current.style.transform = '';
+            setTimeout(() => {
+              if (innerRef.current) innerRef.current.style.transition = '';
+              tileRef.current?.classList.remove('scrambling');
+              currentCharRef.current = targetChar;
+            }, FLIP_DURATION);
+          }, FLIP_DURATION / 2);
+        }
+      }, 70);
+    }, delay);
+
+    return () => clearTimeout(timeout);
+  }, [trigger, targetChar, delay]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="tile" ref={tileRef}>
+      <div className="tile-inner" ref={innerRef}>
+        <div className="tile-front" ref={frontElRef}>
+          <span ref={frontRef}></span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+      </div>
+    </div>
+  );
+}
+
+// ─── Board ───
+function formatToGrid(lines: string[]): string[][] {
+  const grid: string[][] = [];
+  for (let r = 0; r < GRID_ROWS; r++) {
+    const line = (lines[r] || '').toUpperCase();
+    const padTotal = GRID_COLS - line.length;
+    const padLeft = Math.max(0, Math.floor(padTotal / 2));
+    const padded =
+      ' '.repeat(padLeft) +
+      line +
+      ' '.repeat(Math.max(0, GRID_COLS - padLeft - line.length));
+    grid.push(padded.split(''));
+  }
+  return grid;
+}
+
+export default function DisplayPage() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [grid, setGrid] = useState<string[][]>(() =>
+    Array.from({ length: GRID_ROWS }, () =>
+      Array.from({ length: GRID_COLS }, () => ' ')
+    )
+  );
+  const [trigger, setTrigger] = useState(0);
+  const [accentColor, setAccentColor] = useState(ACCENT_COLORS[0]);
+  const indexRef = useRef(-1);
+  const accentIndexRef = useRef(0);
+  const isTransitioningRef = useRef(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+
+  // Fetch messages from Supabase
+  useEffect(() => {
+    async function load() {
+      const { data } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('active', true)
+        .order('sort_order');
+      if (data && data.length > 0) setMessages(data);
+    }
+    load();
+  }, []);
+
+  // Init audio on first click
+  useEffect(() => {
+    let initialized = false;
+    const init = async () => {
+      if (initialized) return;
+      initialized = true;
+      const ctx = new (window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext)();
+      audioCtxRef.current = ctx;
+      try {
+        const bin = atob(FLAP_AUDIO_BASE64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        audioBufferRef.current = await ctx.decodeAudioData(bytes.buffer);
+      } catch {
+        /* ignore */
+      }
+      document.removeEventListener('click', init);
+      document.removeEventListener('keydown', init);
+    };
+    document.addEventListener('click', init);
+    document.addEventListener('keydown', init);
+    return () => {
+      document.removeEventListener('click', init);
+      document.removeEventListener('keydown', init);
+    };
+  }, []);
+
+  const playSound = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    const buf = audioBufferRef.current;
+    if (!ctx || !buf || mutedRef.current) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.8;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(0);
+  }, []);
+
+  // Show next message
+  const showMessage = useCallback(
+    (msgs: Message[], direction: 1 | -1 = 1) => {
+      if (isTransitioningRef.current || msgs.length === 0) return;
+      isTransitioningRef.current = true;
+
+      indexRef.current =
+        (indexRef.current + direction + msgs.length) % msgs.length;
+      const newGrid = formatToGrid(msgs[indexRef.current].lines);
+      setGrid(newGrid);
+      setTrigger((t) => t + 1);
+      playSound();
+
+      accentIndexRef.current++;
+      setAccentColor(
+        ACCENT_COLORS[accentIndexRef.current % ACCENT_COLORS.length]
+      );
+
+      setTimeout(() => {
+        isTransitioningRef.current = false;
+      }, TOTAL_TRANSITION + 200);
+    },
+    [playSound]
+  );
+
+  // Auto-rotate
+  useEffect(() => {
+    if (messages.length === 0) return;
+    // Show first message
+    showMessage(messages);
+    const interval = setInterval(() => {
+      showMessage(messages);
+    }, MESSAGE_INTERVAL + TOTAL_TRANSITION);
+    return () => clearInterval(interval);
+  }, [messages, showMessage]);
+
+  // Keyboard controls
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      switch (e.key) {
+        case 'Enter':
+        case ' ':
+        case 'ArrowRight':
+          e.preventDefault();
+          showMessage(messages);
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          showMessage(messages, -1);
+          break;
+        case 'f':
+        case 'F':
+          e.preventDefault();
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen().catch(() => {});
+          break;
+        case 'm':
+        case 'M':
+          e.preventDefault();
+          mutedRef.current = !mutedRef.current;
+          setMuted(mutedRef.current);
+          break;
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [messages, showMessage]);
+
+  return (
+    <div className="board" style={{ '--grid-cols': GRID_COLS, '--grid-rows': GRID_ROWS } as React.CSSProperties}>
+      {/* Left accent */}
+      <div className="accent-bar">
+        <div className="accent-segment" style={{ backgroundColor: accentColor }} />
+        <div className="accent-segment" style={{ backgroundColor: accentColor }} />
+      </div>
+
+      {/* Tile grid */}
+      <div className="tile-grid">
+        {grid.flatMap((row, r) =>
+          row.map((char, c) => (
+            <Tile
+              key={`${r}-${c}`}
+              targetChar={char}
+              delay={(r * GRID_COLS + c) * STAGGER_DELAY}
+              trigger={trigger}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          ))
+        )}
+      </div>
+
+      {/* Right accent */}
+      <div className="accent-bar">
+        <div className="accent-segment" style={{ backgroundColor: accentColor }} />
+        <div className="accent-segment" style={{ backgroundColor: accentColor }} />
+      </div>
+
+      {/* Keyboard hint */}
+      <div className="keyboard-hint">N</div>
+
+      {/* Mute indicator */}
+      {muted && (
+        <div style={{
+          position: 'fixed', top: 16, right: 16,
+          color: 'rgba(255,255,255,0.3)', fontSize: 13,
+        }}>
+          🔇
         </div>
-      </main>
+      )}
     </div>
   );
 }
