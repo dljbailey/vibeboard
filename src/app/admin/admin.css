@@ -175,6 +175,10 @@
   margin-bottom: 12px;
 }
 
+.admin-spotify-search .admin-input {
+  width: 100%;
+}
+
 .admin-spotify-searching {
   position: absolute;
   right: 12px;
@@ -248,6 +252,67 @@
   margin-top: 8px;
 }
 
+/* Bulk actions bar */
+.admin-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  animation: toastIn 0.15s ease-out;
+}
+
+.admin-bulk-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #aaa;
+}
+
+.admin-bulk-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-btn-danger {
+  background: #dc2626;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: background 0.15s;
+}
+
+.admin-btn-danger:hover {
+  background: #b91c1c;
+}
+
+/* Checkbox */
+.admin-checkbox {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #333;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.admin-checkbox:checked {
+  background: #fff;
+  border-color: #fff;
+}
+
 /* Message cards */
 .admin-messages {
   display: flex;
@@ -274,10 +339,9 @@
 .admin-card-view {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 14px 16px;
   cursor: pointer;
-  gap: 16px;
+  gap: 12px;
 }
 
 .admin-card-content {

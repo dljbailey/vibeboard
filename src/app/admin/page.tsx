@@ -37,8 +37,42 @@ export default function AdminPage() {
   }>>([]);
   const [spotifySearching, setSpotifySearching] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const newMsgRef = useRef<HTMLDivElement>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function selectAll() {
+    if (selected.size === messages.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(messages.map((m) => m.id)));
+    }
+  }
+
+  async function deleteSelected() {
+    if (!confirm(`Delete ${selected.size} message${selected.size > 1 ? 's' : ''}?`)) return;
+    await Promise.all(
+      Array.from(selected).map((id) =>
+        fetch('/api/messages', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        })
+      )
+    );
+    setSelected(new Set());
+    await loadMessages();
+    showToast(`Deleted ${selected.size} messages`);
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -279,6 +313,26 @@ export default function AdminPage() {
             </button>
           </div>
 
+          {/* Bulk action bar */}
+          {selected.size > 0 && (
+            <div className="admin-bulk-bar">
+              <div className="admin-bulk-bar-left">
+                <span>{selected.size} selected</span>
+                <button onClick={selectAll} className="admin-btn admin-btn-ghost">
+                  {selected.size === messages.length ? 'Deselect all' : 'Select all'}
+                </button>
+              </div>
+              <div className="admin-bulk-bar-actions">
+                <button onClick={() => setSelected(new Set())} className="admin-btn admin-btn-ghost">
+                  Cancel
+                </button>
+                <button onClick={deleteSelected} className="admin-btn-danger">
+                  Delete {selected.size}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="admin-messages">
             {messages.map((msg) => (
               <div
@@ -349,6 +403,13 @@ export default function AdminPage() {
                 ) : (
                   /* ─── View mode ─── */
                   <div className="admin-card-view" onClick={() => startEdit(msg)}>
+                    <input
+                      type="checkbox"
+                      className="admin-checkbox"
+                      checked={selected.has(msg.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => toggleSelect(msg.id)}
+                    />
                     <div className="admin-card-content">
                       {msg.lines.filter((l) => l.trim()).length > 0 ? (
                         msg.lines
