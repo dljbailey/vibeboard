@@ -36,12 +36,26 @@ export async function GET(req: Request) {
   const q = searchParams.get('q');
   if (!q) return NextResponse.json({ error: 'Missing query' }, { status: 400 });
 
-  const token = await getSpotifyToken();
+  let token: string;
+  try {
+    token = await getSpotifyToken();
+  } catch (e) {
+    return NextResponse.json({ error: 'Spotify auth failed', detail: String(e) }, { status: 500 });
+  }
+
+  if (!token) {
+    return NextResponse.json({ error: 'No Spotify token — check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET env vars' }, { status: 500 });
+  }
 
   const res = await fetch(
     `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=playlist,album&limit=10`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
+
+  if (!res.ok) {
+    const errBody = await res.text();
+    return NextResponse.json({ error: 'Spotify API error', status: res.status, detail: errBody }, { status: 502 });
+  }
 
   const data = await res.json();
 
