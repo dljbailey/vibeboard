@@ -12,7 +12,7 @@ async function getSpotifyToken() {
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    throw new Error(`Missing Spotify credentials: ID=${clientId ? 'set' : 'MISSING'}, Secret=${clientSecret ? 'set' : 'MISSING'}`);
+    throw new Error(`Missing Spotify credentials: ID=${clientId ? clientId.substring(0, 6) + '...' : 'MISSING'} (${(clientId || '').length} chars), Secret=${clientSecret ? clientSecret.substring(0, 6) + '...' : 'MISSING'} (${(clientSecret || '').length} chars)`);
   }
 
   const res = await fetch('https://accounts.spotify.com/api/token', {
