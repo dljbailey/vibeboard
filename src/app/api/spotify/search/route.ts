@@ -71,7 +71,7 @@ export async function GET(req: Request) {
         type: 'playlist',
         owner: (p.owner as Record<string, unknown>)?.display_name || '',
         image: ((p.images as Record<string, unknown>[]) || [])[0]?.url || '',
-        embedUrl: `https://open.spotify.com/embed/playlist/${p.id}?utm_source=generator&theme=0`,
+        embedUrl: `https://open.spotify.com/embed/playlist/${p.id}?utm_source=generator&theme=0&autoplay=1`,
       })),
       ...(data.albums?.items || []).filter(Boolean).map((a: Record<string, unknown>) => ({
         id: a.id,
@@ -79,7 +79,7 @@ export async function GET(req: Request) {
         type: 'album',
         owner: ((a.artists as Record<string, unknown>[]) || []).map((ar) => ar.name).join(', '),
         image: ((a.images as Record<string, unknown>[]) || [])[0]?.url || '',
-        embedUrl: `https://open.spotify.com/embed/album/${a.id}?utm_source=generator&theme=0`,
+        embedUrl: `https://open.spotify.com/embed/album/${a.id}?utm_source=generator&theme=0&autoplay=1`,
       })),
     ];
 

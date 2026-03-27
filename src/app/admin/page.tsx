@@ -152,7 +152,7 @@ export default function AdminPage() {
     if (id) {
       const typeMatch = input.match(/\/(playlist|album|track|artist)\//);
       const type = typeMatch ? typeMatch[1] : 'playlist';
-      embedUrl = `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0`;
+      embedUrl = `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0&autoplay=1`;
     } else if (input.includes('open.spotify.com/embed')) {
       embedUrl = input;
     } else {

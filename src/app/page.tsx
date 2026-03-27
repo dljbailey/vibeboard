@@ -306,6 +306,7 @@ export default function DisplayPage() {
       {spotifyUrl && (
         <div className="spotify-player">
           <iframe
+            key={spotifyUrl}
             src={spotifyUrl}
             width="300"
             height="80"
