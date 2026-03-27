@@ -31,8 +31,14 @@ export default function AdminPage() {
   const [spotifyUrl, setSpotifyUrl] = useState('');
   const [spotifyInput, setSpotifyInput] = useState('');
   const [spotifySaving, setSpotifySaving] = useState(false);
+  const [spotifySearch, setSpotifySearch] = useState('');
+  const [spotifyResults, setSpotifyResults] = useState<Array<{
+    id: string; name: string; type: string; owner: string; image: string; embedUrl: string;
+  }>>([]);
+  const [spotifySearching, setSpotifySearching] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const newMsgRef = useRef<HTMLDivElement>(null);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -102,20 +108,20 @@ export default function AdminPage() {
     showToast('Deleted');
   }
 
-  async function saveSpotify() {
-    const input = spotifyInput.trim();
+  async function saveSpotify(urlOverride?: string) {
+    const input = (urlOverride || spotifyInput).trim();
     if (!input) return;
 
     // Build the embed URL
     const id = extractSpotifyId(input);
     let embedUrl: string;
     if (id) {
-      // Detect type from input or default to playlist
       const typeMatch = input.match(/\/(playlist|album|track|artist)\//);
       const type = typeMatch ? typeMatch[1] : 'playlist';
       embedUrl = `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0`;
+    } else if (input.includes('open.spotify.com/embed')) {
+      embedUrl = input;
     } else {
-      // If it's already an embed URL, use as-is
       embedUrl = input;
     }
 
@@ -128,7 +134,27 @@ export default function AdminPage() {
     setSpotifyUrl(embedUrl);
     setSpotifyInput(embedUrl);
     setSpotifySaving(false);
+    setSpotifyResults([]);
+    setSpotifySearch('');
     showToast('Spotify updated — TV will refresh in ~30s');
+  }
+
+  function handleSpotifySearch(query: string) {
+    setSpotifySearch(query);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (!query.trim()) {
+      setSpotifyResults([]);
+      return;
+    }
+    searchTimerRef.current = setTimeout(async () => {
+      setSpotifySearching(true);
+      try {
+        const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (Array.isArray(data)) setSpotifyResults(data);
+      } catch { /* ignore */ }
+      setSpotifySearching(false);
+    }, 400);
   }
 
   function startEdit(msg: Message) {
@@ -151,7 +177,7 @@ export default function AdminPage() {
       {/* Header */}
       <header className="admin-header">
         <div className="admin-header-left">
-          <h1 className="admin-title">FlipOff.</h1>
+          <h1 className="admin-title">Vibeboard</h1>
           <span className="admin-subtitle">Admin</span>
         </div>
         <div className="admin-header-right">
@@ -167,24 +193,63 @@ export default function AdminPage() {
         <section className="admin-section">
           <h2 className="admin-section-title">🎵 Spotify Player</h2>
           <p className="admin-section-desc">
-            Paste a Spotify playlist, album, or track URL. The player shows on the TV display.
+            Search for a playlist or album, or paste a Spotify URL directly.
           </p>
+
+          {/* Search */}
+          <div className="admin-spotify-search">
+            <input
+              type="text"
+              value={spotifySearch}
+              onChange={(e) => handleSpotifySearch(e.target.value)}
+              placeholder="Search Spotify playlists and albums..."
+              className="admin-input admin-input-wide"
+            />
+            {spotifySearching && <span className="admin-spotify-searching">Searching...</span>}
+          </div>
+
+          {/* Search results */}
+          {spotifyResults.length > 0 && (
+            <div className="admin-spotify-results">
+              {spotifyResults.map((r) => (
+                <div
+                  key={`${r.type}-${r.id}`}
+                  className="admin-spotify-result"
+                  onClick={() => saveSpotify(r.embedUrl)}
+                >
+                  {r.image && (
+                    <img src={r.image} alt="" className="admin-spotify-result-img" />
+                  )}
+                  <div className="admin-spotify-result-info">
+                    <div className="admin-spotify-result-name">{r.name}</div>
+                    <div className="admin-spotify-result-meta">
+                      {r.type === 'playlist' ? '♫' : '💿'} {r.owner}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Direct URL input */}
           <div className="admin-spotify-form">
             <input
               type="text"
               value={spotifyInput}
               onChange={(e) => setSpotifyInput(e.target.value)}
-              placeholder="https://open.spotify.com/playlist/..."
+              placeholder="Or paste a URL: https://open.spotify.com/playlist/..."
               className="admin-input admin-input-wide"
             />
             <button
-              onClick={saveSpotify}
+              onClick={() => saveSpotify()}
               disabled={spotifySaving || spotifyInput === spotifyUrl}
               className="admin-btn admin-btn-primary"
             >
               {spotifySaving ? 'Saving...' : 'Update'}
             </button>
           </div>
+
+          {/* Current player preview */}
           {spotifyUrl && (
             <div className="admin-spotify-preview">
               <iframe
