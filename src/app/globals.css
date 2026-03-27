@@ -12,6 +12,10 @@ body {
   background: #111;
   color: #fff;
   font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+}
+
+/* Only hide overflow on the display page, not admin */
+body:has(.board) {
   overflow: hidden;
 }
 
