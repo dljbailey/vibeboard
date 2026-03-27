@@ -196,11 +196,12 @@ export default function DisplayPage() {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const gain = ctx.createGain();
-    gain.gain.value = 0.8;
+    // Lower the flap volume when Spotify is playing so it doesn't compete
+    gain.gain.value = spotifyUrl ? 0.15 : 0.8;
     src.connect(gain);
     gain.connect(ctx.destination);
     src.start(0);
-  }, []);
+  }, [spotifyUrl]);
 
   // Show next message
   const showMessage = useCallback(
