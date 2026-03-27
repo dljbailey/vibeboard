@@ -1,4 +1,5 @@
 import { Show, RedirectToSignIn } from '@clerk/nextjs';
+import './admin.css';
 
 export default function AdminLayout({
   children,

@@ -1,0 +1,383 @@
+/* Admin page overrides — undo the board's overflow:hidden */
+.admin-page {
+  min-height: 100vh;
+  background: #0a0a0a;
+  color: #fff;
+  overflow-y: auto !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.admin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  color: #666;
+}
+
+/* Header */
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid #1a1a1a;
+  position: sticky;
+  top: 0;
+  background: #0a0a0a;
+  z-index: 50;
+}
+
+.admin-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.admin-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.admin-subtitle {
+  font-size: 13px;
+  color: #555;
+}
+
+.admin-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-preview-link {
+  font-size: 13px;
+  color: #555;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.admin-preview-link:hover {
+  color: #fff;
+}
+
+/* Main */
+.admin-main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 24px 120px;
+}
+
+/* Sections */
+.admin-section {
+  margin-bottom: 48px;
+}
+
+.admin-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.admin-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.admin-section-desc {
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 12px;
+}
+
+/* Inputs */
+.admin-input {
+  background: #141414;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #fff;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.admin-input:focus {
+  border-color: #444;
+}
+
+.admin-input-wide {
+  flex: 1;
+}
+
+.admin-input-mono {
+  flex: 1;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+/* Buttons */
+.admin-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.admin-btn-primary {
+  background: #fff;
+  color: #000;
+}
+
+.admin-btn-primary:hover:not(:disabled) {
+  background: #ddd;
+}
+
+.admin-btn-primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.admin-btn-ghost {
+  background: transparent;
+  color: #666;
+}
+
+.admin-btn-ghost:hover {
+  color: #fff;
+}
+
+.admin-btn-delete {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px 8px;
+  opacity: 0.3;
+  transition: opacity 0.2s;
+}
+
+.admin-btn-delete:hover {
+  opacity: 1;
+}
+
+/* Spotify */
+.admin-spotify-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-spotify-preview {
+  margin-top: 8px;
+}
+
+/* Message cards */
+.admin-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-card {
+  background: #141414;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  transition: border-color 0.2s;
+}
+
+.admin-card:hover {
+  border-color: #333;
+}
+
+.admin-card-inactive {
+  opacity: 0.4;
+}
+
+/* Card view mode */
+.admin-card-view {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  cursor: pointer;
+  gap: 16px;
+}
+
+.admin-card-content {
+  flex: 1;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-card-line {
+  color: #bbb;
+}
+
+.admin-card-empty {
+  color: #444;
+  font-style: italic;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.admin-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Badge */
+.admin-badge {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid;
+  cursor: pointer;
+  background: none;
+  transition: all 0.2s;
+}
+
+.admin-badge-active {
+  color: #4ade80;
+  border-color: #166534;
+}
+
+.admin-badge-active:hover {
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.admin-badge-inactive {
+  color: #555;
+  border-color: #333;
+}
+
+.admin-badge-inactive:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Edit mode */
+.admin-edit {
+  padding: 16px;
+}
+
+.admin-edit-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.admin-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-edit-label {
+  font-size: 11px;
+  color: #444;
+  width: 16px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.admin-edit-count {
+  font-size: 11px;
+  color: #333;
+  width: 40px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Live preview */
+.admin-preview-board {
+  background: #1a1a1a;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 13px;
+  text-align: center;
+}
+
+.admin-preview-row {
+  color: #fff;
+  line-height: 1.8;
+  letter-spacing: 0.1em;
+}
+
+/* Edit actions */
+.admin-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-edit-hint {
+  font-size: 11px;
+  color: #333;
+  margin-left: auto;
+}
+
+/* Toast */
+.admin-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  color: #fff;
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 9999;
+  animation: toastIn 0.2s ease-out;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .admin-main {
+    padding: 16px 16px 120px;
+  }
+
+  .admin-section-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-spotify-form {
+    flex-direction: column;
+  }
+
+  .admin-card-view {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .admin-card-actions {
+    margin-top: 8px;
+  }
+}

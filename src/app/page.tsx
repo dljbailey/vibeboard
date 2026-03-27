@@ -135,8 +135,9 @@ export default function DisplayPage() {
   const audioBufferRef = useRef<AudioBuffer | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
+  const [spotifyUrl, setSpotifyUrl] = useState('');
 
-  // Fetch messages from Supabase + poll every 30s for changes
+  // Fetch messages + settings from Supabase, poll every 30s
   useEffect(() => {
     async function load() {
       const { data } = await supabase
@@ -145,6 +146,13 @@ export default function DisplayPage() {
         .eq('active', true)
         .order('sort_order');
       if (data && data.length > 0) setMessages(data);
+
+      const { data: settings } = await supabase
+        .from('settings')
+        .select('*')
+        .eq('key', 'spotify_playlist')
+        .single();
+      if (settings?.value) setSpotifyUrl(settings.value);
     }
     load();
     const poll = setInterval(load, 30000);
@@ -294,17 +302,19 @@ export default function DisplayPage() {
       <div className="keyboard-hint">N</div>
 
       {/* Spotify player — compact, bottom-right */}
-      <div className="spotify-player">
-        <iframe
-          src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
-          width="300"
-          height="80"
-          frameBorder="0"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          loading="lazy"
-          style={{ borderRadius: 12 }}
-        />
-      </div>
+      {spotifyUrl && (
+        <div className="spotify-player">
+          <iframe
+            src={spotifyUrl}
+            width="300"
+            height="80"
+            frameBorder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+            style={{ borderRadius: 12 }}
+          />
+        </div>
+      )}
 
       {/* Mute indicator */}
       {muted && (

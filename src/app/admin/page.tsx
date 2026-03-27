@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { UserButton } from '@clerk/nextjs';
 import { GRID_COLS, GRID_ROWS } from '@/lib/constants';
 
@@ -11,13 +11,35 @@ type Message = {
   active: boolean;
 };
 
+function extractSpotifyId(input: string): string | null {
+  // Accept full URLs, embed URLs, or just the ID
+  const match = input.match(
+    /(?:open\.spotify\.com\/(?:embed\/)?(?:playlist|album|track|artist)\/)([a-zA-Z0-9]+)/
+  );
+  if (match) return match[1];
+  // Bare ID (22 chars alphanumeric)
+  if (/^[a-zA-Z0-9]{22}$/.test(input.trim())) return input.trim();
+  return null;
+}
+
 export default function AdminPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLines, setEditLines] = useState<string[]>([]);
+  const [spotifyUrl, setSpotifyUrl] = useState('');
+  const [spotifyInput, setSpotifyInput] = useState('');
+  const [spotifySaving, setSpotifySaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const newMsgRef = useRef<HTMLDivElement>(null);
 
-  // Fetch all messages (including inactive) via API route
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2000);
+  }
+
+  // Fetch messages
   async function loadMessages() {
     const res = await fetch('/api/messages');
     const data = await res.json();
@@ -25,28 +47,49 @@ export default function AdminPage() {
     setLoading(false);
   }
 
+  // Fetch settings
+  async function loadSettings() {
+    const res = await fetch('/api/settings');
+    const data = await res.json();
+    const playlist = data.find((s: { key: string }) => s.key === 'spotify_playlist');
+    if (playlist) {
+      setSpotifyUrl(playlist.value);
+      setSpotifyInput(playlist.value);
+    }
+  }
+
   useEffect(() => {
     loadMessages();
+    loadSettings();
   }, []);
 
   async function saveMessage(id: string, lines: string[], active: boolean) {
+    setSaving(id);
     await fetch('/api/messages', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, lines, active }),
     });
-    loadMessages();
+    await loadMessages();
+    setSaving(null);
     setEditingId(null);
+    showToast('Saved');
   }
 
   async function addMessage() {
     const lines = Array.from({ length: GRID_ROWS }, () => '');
-    await fetch('/api/messages', {
+    const res = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lines }),
     });
-    loadMessages();
+    const newMsg = await res.json();
+    await loadMessages();
+    // Auto-open edit mode on the new message
+    setEditingId(newMsg.id);
+    setEditLines(lines);
+    // Scroll to it
+    setTimeout(() => newMsgRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
   }
 
   async function deleteMessage(id: string) {
@@ -55,12 +98,41 @@ export default function AdminPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     });
-    loadMessages();
+    await loadMessages();
+    showToast('Deleted');
+  }
+
+  async function saveSpotify() {
+    const input = spotifyInput.trim();
+    if (!input) return;
+
+    // Build the embed URL
+    const id = extractSpotifyId(input);
+    let embedUrl: string;
+    if (id) {
+      // Detect type from input or default to playlist
+      const typeMatch = input.match(/\/(playlist|album|track|artist)\//);
+      const type = typeMatch ? typeMatch[1] : 'playlist';
+      embedUrl = `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0`;
+    } else {
+      // If it's already an embed URL, use as-is
+      embedUrl = input;
+    }
+
+    setSpotifySaving(true);
+    await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'spotify_playlist', value: embedUrl }),
+    });
+    setSpotifyUrl(embedUrl);
+    setSpotifyInput(embedUrl);
+    setSpotifySaving(false);
+    showToast('Spotify updated — TV will refresh in ~30s');
   }
 
   function startEdit(msg: Message) {
     setEditingId(msg.id);
-    // Ensure we always have exactly GRID_ROWS lines
     const lines = [...msg.lines];
     while (lines.length < GRID_ROWS) lines.push('');
     setEditLines(lines.slice(0, GRID_ROWS));
@@ -68,135 +140,188 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center">
-        Loading...
+      <div className="admin-page">
+        <div className="admin-loading">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white">
+    <div className="admin-page">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-neutral-800">
-        <h1 className="text-xl font-bold tracking-tight">
-          FlipOff. <span className="text-neutral-500 font-normal text-sm">Admin</span>
-        </h1>
-        <UserButton />
+      <header className="admin-header">
+        <div className="admin-header-left">
+          <h1 className="admin-title">FlipOff.</h1>
+          <span className="admin-subtitle">Admin</span>
+        </div>
+        <div className="admin-header-right">
+          <a href="/" target="_blank" className="admin-preview-link">
+            ↗ View display
+          </a>
+          <UserButton />
+        </div>
       </header>
 
-      {/* Content */}
-      <main className="max-w-3xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <p className="text-neutral-400">
-            {messages.filter((m) => m.active).length} active messages
+      <main className="admin-main">
+        {/* ─── Spotify Section ─── */}
+        <section className="admin-section">
+          <h2 className="admin-section-title">🎵 Spotify Player</h2>
+          <p className="admin-section-desc">
+            Paste a Spotify playlist, album, or track URL. The player shows on the TV display.
           </p>
-          <button
-            onClick={addMessage}
-            className="bg-white text-black px-4 py-2 rounded-lg text-sm font-semibold hover:bg-neutral-200 transition"
-          >
-            + Add message
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`border rounded-xl p-4 transition ${
-                msg.active
-                  ? 'border-neutral-700 bg-neutral-900'
-                  : 'border-neutral-800 bg-neutral-900/50 opacity-50'
-              }`}
+          <div className="admin-spotify-form">
+            <input
+              type="text"
+              value={spotifyInput}
+              onChange={(e) => setSpotifyInput(e.target.value)}
+              placeholder="https://open.spotify.com/playlist/..."
+              className="admin-input admin-input-wide"
+            />
+            <button
+              onClick={saveSpotify}
+              disabled={spotifySaving || spotifyInput === spotifyUrl}
+              className="admin-btn admin-btn-primary"
             >
-              {editingId === msg.id ? (
-                /* ─── Edit mode ─── */
-                <div className="space-y-2">
-                  <p className="text-xs text-neutral-500 mb-2">
-                    {GRID_ROWS} rows × {GRID_COLS} chars max per row
-                  </p>
-                  {editLines.map((line, i) => (
-                    <input
-                      key={i}
-                      type="text"
-                      maxLength={GRID_COLS}
-                      value={line}
-                      onChange={(e) => {
-                        const updated = [...editLines];
-                        updated[i] = e.target.value.toUpperCase();
-                        setEditLines(updated);
-                      }}
-                      placeholder={`Row ${i + 1}`}
-                      className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-neutral-500"
-                    />
-                  ))}
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      onClick={() => saveMessage(msg.id, editLines, msg.active)}
-                      className="bg-white text-black px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-neutral-200"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => setEditingId(null)}
-                      className="text-neutral-400 px-4 py-1.5 text-sm hover:text-white"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* ─── View mode ─── */
-                <div className="flex items-start justify-between">
-                  <div
-                    className="font-mono text-sm leading-relaxed cursor-pointer flex-1"
-                    onClick={() => startEdit(msg)}
-                  >
-                    {msg.lines
-                      .filter((l) => l.trim())
-                      .map((line, i) => (
-                        <div key={i} className="text-neutral-300">
-                          {line}
+              {spotifySaving ? 'Saving...' : 'Update'}
+            </button>
+          </div>
+          {spotifyUrl && (
+            <div className="admin-spotify-preview">
+              <iframe
+                src={spotifyUrl}
+                width="300"
+                height="80"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                style={{ borderRadius: 12 }}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* ─── Messages Section ─── */}
+        <section className="admin-section">
+          <div className="admin-section-header">
+            <div>
+              <h2 className="admin-section-title">📋 Messages</h2>
+              <p className="admin-section-desc">
+                {messages.filter((m) => m.active).length} active of {messages.length} total · {GRID_ROWS} rows × {GRID_COLS} chars per row
+              </p>
+            </div>
+            <button onClick={addMessage} className="admin-btn admin-btn-primary">
+              + Add message
+            </button>
+          </div>
+
+          <div className="admin-messages">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                ref={msg.id === editingId ? newMsgRef : undefined}
+                className={`admin-card ${!msg.active ? 'admin-card-inactive' : ''}`}
+              >
+                {editingId === msg.id ? (
+                  /* ─── Edit mode ─── */
+                  <div className="admin-edit">
+                    <div className="admin-edit-grid">
+                      {editLines.map((line, i) => (
+                        <div key={i} className="admin-edit-row">
+                          <span className="admin-edit-label">{i + 1}</span>
+                          <input
+                            type="text"
+                            maxLength={GRID_COLS}
+                            value={line}
+                            onChange={(e) => {
+                              const updated = [...editLines];
+                              updated[i] = e.target.value.toUpperCase();
+                              setEditLines(updated);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                saveMessage(msg.id, editLines, msg.active);
+                              }
+                              if (e.key === 'Escape') {
+                                setEditingId(null);
+                              }
+                            }}
+                            placeholder={i === 0 || i === GRID_ROWS - 1 ? '(usually blank)' : `Line ${i + 1}`}
+                            className="admin-input admin-input-mono"
+                            autoFocus={i === 1}
+                          />
+                          <span className="admin-edit-count">
+                            {line.length}/{GRID_COLS}
+                          </span>
                         </div>
                       ))}
-                    {msg.lines.every((l) => !l.trim()) && (
-                      <div className="text-neutral-600 italic">Empty — click to edit</div>
-                    )}
+                    </div>
+                    {/* Preview */}
+                    <div className="admin-preview-board">
+                      {editLines.map((line, i) => (
+                        <div key={i} className="admin-preview-row">
+                          {line || '\u00A0'}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="admin-edit-actions">
+                      <button
+                        onClick={() => saveMessage(msg.id, editLines, msg.active)}
+                        disabled={saving === msg.id}
+                        className="admin-btn admin-btn-primary"
+                      >
+                        {saving === msg.id ? 'Saving...' : 'Save'}
+                      </button>
+                      <button
+                        onClick={() => setEditingId(null)}
+                        className="admin-btn admin-btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <span className="admin-edit-hint">Enter to save · Esc to cancel</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 ml-4 shrink-0">
-                    <button
-                      onClick={() =>
-                        saveMessage(msg.id, msg.lines, !msg.active)
-                      }
-                      className={`text-xs px-3 py-1 rounded-full border transition ${
-                        msg.active
-                          ? 'border-green-800 text-green-400 hover:bg-green-900/30'
-                          : 'border-neutral-700 text-neutral-500 hover:bg-neutral-800'
-                      }`}
-                    >
-                      {msg.active ? 'Active' : 'Inactive'}
-                    </button>
-                    <button
-                      onClick={() => startEdit(msg)}
-                      className="text-neutral-500 hover:text-white text-sm px-2"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (confirm('Delete this message?'))
-                          deleteMessage(msg.id);
-                      }}
-                      className="text-neutral-600 hover:text-red-400 text-sm px-2"
-                    >
-                      ×
-                    </button>
+                ) : (
+                  /* ─── View mode ─── */
+                  <div className="admin-card-view" onClick={() => startEdit(msg)}>
+                    <div className="admin-card-content">
+                      {msg.lines.filter((l) => l.trim()).length > 0 ? (
+                        msg.lines
+                          .filter((l) => l.trim())
+                          .map((line, i) => (
+                            <div key={i} className="admin-card-line">{line}</div>
+                          ))
+                      ) : (
+                        <div className="admin-card-empty">Empty — click to edit</div>
+                      )}
+                    </div>
+                    <div className="admin-card-actions" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => saveMessage(msg.id, msg.lines, !msg.active)}
+                        className={`admin-badge ${msg.active ? 'admin-badge-active' : 'admin-badge-inactive'}`}
+                      >
+                        {msg.active ? '● Active' : '○ Inactive'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (confirm('Delete this message?')) deleteMessage(msg.id);
+                        }}
+                        className="admin-btn-delete"
+                        title="Delete"
+                      >
+                        🗑
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
+
+      {/* Toast */}
+      {toast && <div className="admin-toast">{toast}</div>}
     </div>
   );
 }
