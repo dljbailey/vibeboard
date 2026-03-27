@@ -8,8 +8,12 @@ async function getSpotifyToken() {
     return cachedToken.token;
   }
 
-  const clientId = process.env.SPOTIFY_CLIENT_ID!;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET!;
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    throw new Error(`Missing Spotify credentials: ID=${clientId ? 'set' : 'MISSING'}, Secret=${clientSecret ? 'set' : 'MISSING'}`);
+  }
 
   const res = await fetch('https://accounts.spotify.com/api/token', {
     method: 'POST',
@@ -19,6 +23,11 @@ async function getSpotifyToken() {
     },
     body: 'grant_type=client_credentials',
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Spotify token request failed (${res.status}): ${errText}`);
+  }
 
   const data = await res.json();
   cachedToken = {
