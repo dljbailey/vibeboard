@@ -293,6 +293,19 @@ export default function DisplayPage() {
       {/* Keyboard hint */}
       <div className="keyboard-hint">N</div>
 
+      {/* Spotify player — compact, bottom-right */}
+      <div className="spotify-player">
+        <iframe
+          src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
+          width="300"
+          height="80"
+          frameBorder="0"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+          style={{ borderRadius: 12 }}
+        />
+      </div>
+
       {/* Mute indicator */}
       {muted && (
         <div style={{
